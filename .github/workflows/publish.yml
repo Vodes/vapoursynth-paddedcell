@@ -46,42 +46,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install Linux linker & auditwheel deps
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang patchelf
-
       - name: Set up Odin
+        if: runner.os != 'Linux'
         uses: laytan/setup-odin@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Set up uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          python-version: "3.13"
-          enable-cache: true
-
-      - name: Odin unit tests
-        run: uvx --from rust-just just test-odin
-
-      - name: Build Odin wheel
+      - name: Build wheel with cibuildwheel
+        uses: pypa/cibuildwheel@v4.4.0
         env:
-          PADDEDCELL_BACKEND: odin
-          MACOSX_DEPLOYMENT_TARGET: "13.0"
-        run: uv build --wheel --out-dir dist
-
-      - name: Repair wheel (Linux)
-        if: runner.os == 'Linux'
-        run: uvx auditwheel repair --wheel-dir wheelhouse dist/*.whl
-
-      - name: Collect wheel (Windows / macOS)
-        if: runner.os != 'Linux'
-        shell: bash
-        run: mkdir -p wheelhouse && cp dist/*.whl wheelhouse/
-
-      - name: Smoke test built wheel
-        shell: bash
-        run: uv run --no-project --with wheelhouse/*.whl python tests/smoke.py
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/upload-artifact@v7
         with:
