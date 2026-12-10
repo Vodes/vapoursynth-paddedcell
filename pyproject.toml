@@ -1,0 +1,48 @@
+[project]
+name = "vapoursynth-paddedcell"
+dynamic = ["version"]
+description = "VapourSynth plugin for single-pass padding/muxing and zero-GIL frame routing in multi-rescale pipelines."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "VapourSynth>=81",
+]
+
+[build-system]
+requires = ["hatchling>=1.27.0", "packaging>=23.2", "versioningit", "ziglang>=0.17.1"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "versioningit"
+default-version = "0.0.0+unknown"
+next-version = "smallest-release"
+
+[tool.hatch.version.format]
+distance = "{next_version}.dev{distance}+{vcs}{rev}"
+dirty = "{next_version}+dirty"
+distance-dirty = "{next_version}.dev{distance}+{vcs}{rev}.dirty"
+
+[tool.hatch.build.targets.sdist]
+exclude = [
+    "/.venv",
+    "/dist",
+    "/zig/zig-out",
+    "/zig/.zig-cache",
+    "/zig/zig-pkg",
+    "/odin/out",
+    "/.pytest_cache",
+]
+
+[tool.hatch.build.targets.wheel]
+bypass-selection = true
+
+[tool.hatch.build.targets.wheel.hooks.custom]
+path = "hatch_build.py"
+
+[dependency-groups]
+dev = [
+    "numpy>=2.0.0",
+    "pytest>=8.0.0",
+    "rust-just>=1.58.0",
+    "ziglang>=0.17.1",
+]

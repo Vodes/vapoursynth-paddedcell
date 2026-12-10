@@ -1,0 +1,12 @@
+.venv/
+dist/
+zig/zig-out/
+zig/.zig-cache/
+zig/zig-pkg/
+odin/out/
+.pytest_cache/
+__pycache__/
+*.pyc
+*.pdb
+*.lib
+*.exp

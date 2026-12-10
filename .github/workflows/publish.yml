@@ -1,0 +1,116 @@
+name: Publish releases when new tag
+
+on:
+  push:
+    tags:
+      - v[0-9]+**
+  workflow_dispatch:
+
+jobs:
+  sdist:
+    name: Build sdist
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - name: Build sdist
+        run: uv build --sdist --out-dir dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-sdist
+          path: dist/*.tar.gz
+
+  wheel:
+    name: Build wheel (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-linux
+            os: ubuntu-24.04
+          - target: aarch64-linux
+            os: ubuntu-24.04-arm
+          - target: arm64-macos
+            os: macos-15
+          - target: x86_64-windows
+            os: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Linux linker & auditwheel deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang patchelf
+
+      - name: Set up Odin
+        uses: laytan/setup-odin@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - name: Odin unit tests
+        run: uvx --from rust-just just test-odin
+
+      - name: Build Odin wheel
+        env:
+          PADDEDCELL_BACKEND: odin
+          MACOSX_DEPLOYMENT_TARGET: "13.0"
+        run: uv build --wheel --out-dir dist
+
+      - name: Repair wheel (Linux)
+        if: runner.os == 'Linux'
+        run: uvx auditwheel repair --wheel-dir wheelhouse dist/*.whl
+
+      - name: Collect wheel (Windows / macOS)
+        if: runner.os != 'Linux'
+        shell: bash
+        run: mkdir -p wheelhouse && cp dist/*.whl wheelhouse/
+
+      - name: Smoke test built wheel
+        shell: bash
+        run: uv run --no-project --with wheelhouse/*.whl python tests/smoke.py
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.target }}
+          path: wheelhouse/*.whl
+
+  publish:
+    name: Publish to PyPI & GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [sdist, wheel]
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.whl
+            dist/*.tar.gz
+          generate_release_notes: true

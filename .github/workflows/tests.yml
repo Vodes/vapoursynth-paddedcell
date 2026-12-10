@@ -1,0 +1,68 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-24.04
+          - windows-latest
+          - macos-15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install system linker (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang
+
+      - name: Set up Odin
+        uses: laytan/setup-odin@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - name: Sync dev dependencies
+        run: uv sync --no-install-project
+
+      - name: Build & test (Odin, Zig & VapourSynth)
+        run: uv run --no-sync just test
+
+  sdist-fallback:
+    name: Sdist Zig fallback
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - name: Build sdist & wheel without Odin
+        run: |
+          uv build --sdist --out-dir dist
+          mkdir -p unpack wheelhouse
+          tar -xzf dist/*.tar.gz -C unpack
+          uv build --wheel unpack/* --out-dir wheelhouse
+
+      - name: Smoke test wheel
+        run: uv run --no-project --with wheelhouse/*.whl python tests/smoke.py
