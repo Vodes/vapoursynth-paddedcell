@@ -2,11 +2,27 @@
 name = "vapoursynth-paddedcell"
 dynamic = ["version"]
 description = "VapourSynth plugin for single-pass padding/muxing and zero-GIL frame routing in multi-rescale pipelines."
+authors = [{ name = "Vodes", email = "vodes.imp@gmail.com" }]
 readme = "README.md"
+license = "MPL-2.0"
 requires-python = ">=3.13"
 dependencies = [
     "VapourSynth>=81",
 ]
+classifiers = [
+    "Natural Language :: English",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS :: MacOS X",
+    "Topic :: Multimedia :: Video",
+]
+
+[project.urls]
+"Source Code" = "https://github.com/Vodes/vapoursynth-paddedcell"
+"Contact" = "https://discord.gg/Kf94Nv6WVN"
 
 [build-system]
 requires = ["hatchling>=1.27.0", "packaging>=23.2", "versioningit", "ziglang>=0.17.1"]
